@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Kiosko del Recuerdo · Visor Futurista | Edición Nebular</title>
+    <!-- Google Fonts & Font Awesome -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- PDF.js para renderizado profesional -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        /* VIDEO DE FONDO ACTUALIZADO */
+        #background-video {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: -2;
+            filter: brightness(0.6) saturate(1.15) contrast(1.05);
+        }
+
+        /* Capa oscura semitransparente para legibilidad */
+        .overlay-dark {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(2px);
+            z-index: -1;
+        }
+
+        /* Pantallas: menu y visor */
+        .screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .menu-screen {
+            background: transparent;
+            transform: translateX(0);
+            z-index: 10;
+        }
+
+        .viewer-screen {
+            background: #000000dd;
+            backdrop-filter: blur(8px);
+            transform: translateX(100%);
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+        }
+
+        body.show-viewer .menu-screen {
+            transform: translateX(-100%);
+        }
+
+        body.show-viewer .viewer-screen {
+            transform: translateX(0);
+        }
+
+        /* ========== ESTILOS FUTURISTAS (KIOSKO NEON) ========== */
+        .hero-netflix {
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(10px);
+            padding: 80px 42px 100px 42px;
+            border-bottom: 1px solid rgba(0, 242, 255, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+        .hero-netflix::before {
+            content: "";
+            position: absolute;
+            top: -30%;
+            left: -20%;
+            width: 140%;
+            height: 140%;
+            background: radial-gradient(circle, rgba(0,242,255,0.08) 0%, rgba(255,45,117,0) 70%);
+            pointer-events: none;
+        }
+        .hero-content {
+            max-width: 700px;
+            position: relative;
+            z-index: 2;
+        }
+        .hero-content h1 {
+            font-size: 4.5rem;
+            font-weight: 900;
+            line-height: 1.05;
+            background: linear-gradient(135deg, #ffffff, #0ff, #ff2d75);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 20px rgba(0,255,255,0.3);
+            margin-bottom: 24px;
+        }
+        .hero-content p {
+            font-size: 1rem;
+            color: #f0f4ff;
+            max-width: 550px;
+            margin-bottom: 32px;
+            line-height: 1.5;
+            text-shadow: 0 0 5px rgba(0,0,0,0.5);
+        }
+        .btn-play, .btn-add-url {
+            border: none;
+            padding: 12px 32px;
+            border-radius: 50px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.25s;
+            margin-right: 16px;
+            letter-spacing: 0.5px;
+        }
+        .btn-play {
+            background: linear-gradient(95deg, #ff2d75, #e6242e);
+            color: white;
+            box-shadow: 0 0 15px rgba(255,45,117,0.6);
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+        .btn-play:hover {
+            transform: scale(1.03);
+            box-shadow: 0 0 25px #ff2d75;
+        }
+        .btn-add-url {
+            background: rgba(0, 242, 255, 0.2);
+            backdrop-filter: blur(12px);
+            color: #0ff;
+            border: 1px solid #0ff;
+        }
+        .btn-add-url:hover {
+            background: #0ff;
+            color: #010101;
+            box-shadow: 0 0 18px cyan;
+        }
+        .row {
+            padding: 40px 42px 20px 42px;
+            backdrop-filter: blur(4px);
+            background: rgba(0,0,0,0.3);
+            border-radius: 28px;
+            margin: 20px 20px;
+        }
+        .row h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 24px;
+            letter-spacing: -0.3px;
+            background: linear-gradient(120deg, #fff, #0ff);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            display: inline-block;
+        }
+        .posters-container {
+            display: flex;
+            overflow-x: auto;
+            gap: 28px;
+            padding-bottom: 20px;
+            scrollbar-width: thin;
+            scrollbar-color: #ff2d75 #1e1e2e;
+        }
+        .posters-container::-webkit-scrollbar {
+            height: 5px;
+        }
+        .posters-container::-webkit-scrollbar-track {
+            background: #151a2a;
+            border-radius: 10px;
+        }
+        .posters-container::-webkit-scrollbar-thumb {
+            background: #ff2d75;
+            border-radius: 10px;
+        }
+        .pdf-card {
+            min-width: 250px;
+            width: 250px;
+            background: rgba(18, 24, 40, 0.75);
+            backdrop-filter: blur(12px);
+            border-radius: 28px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            border: 1px solid rgba(0, 242, 255, 0.4);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.5);
+        }
+        .pdf-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            border-color: #ff2d75;
+            box-shadow: 0 0 28px rgba(255,45,117,0.5);
+        }
+        .card-cover {
+            height: 310px;
+            background: #0b0f1c;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .card-cover canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .card-info {
+            padding: 16px;
+        }
+        .card-title {
+            font-weight: 700;
+            font-size: 0.95rem;
+            display: flex;
+            gap: 8px;
+            color: #d0e4ff;
+        }
+        .card-desc {
+            font-size: 0.7rem;
+            color: #b0c4ff;
+            margin-top: 6px;
+        }
+        footer {
+            text-align: center;
+            padding: 32px;
+            font-size: 0.7rem;
+            color: #ccd6f0;
+            border-top: 1px solid rgba(0,242,255,0.3);
+            letter-spacing: 1px;
+            backdrop-filter: blur(4px);
+        }
+        
+        /* ========== VISOR FUTURISTA (DOBLE PÁGINA + NEON) ========== */
+        .viewer-main-area {
+            flex: 1;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(12px);
+            position: relative;
+            height: 100%;
+        }
+        .book-double {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            align-items: center;
+            max-width: 94%;
+            max-height: 90%;
+        }
+        .page-single {
+            background: #0a0d18;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 25px 40px -10px black, 0 0 0 1px rgba(0,242,255,0.4);
+            transition: all 0.2s;
+        }
+        .page-single canvas {
+            display: block;
+            max-width: 100%;
+            height: auto;
+            max-height: 80vh;
+            width: auto;
+        }
+        .nav-overlay-min {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 12%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 40;
+            transition: background 0.2s;
+        }
+        .nav-overlay-min.left {
+            left: 0;
+            background: linear-gradient(90deg, rgba(0,242,255,0.15) 0%, rgba(0,0,0,0) 80%);
+        }
+        .nav-overlay-min.right {
+            right: 0;
+            background: linear-gradient(-90deg, rgba(0,242,255,0.15) 0%, rgba(0,0,0,0) 80%);
+        }
+        .nav-arrow-icon {
+            font-size: 2.8rem;
+            color: #0ff;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(12px);
+            border-radius: 70px;
+            padding: 12px 20px;
+            opacity: 0;
+            transition: 0.2s;
+            border: 1px solid rgba(0,255,255,0.6);
+        }
+        .nav-overlay-min:hover .nav-arrow-icon {
+            opacity: 1;
+            transform: scale(1.05);
+            box-shadow: 0 0 18px cyan;
+        }
+        .page-counter-only {
+            position: fixed;
+            top: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(20px);
+            padding: 8px 28px;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 1rem;
+            font-family: 'Monaco', 'Inter', monospace;
+            color: #0ff;
+            text-shadow: 0 0 8px cyan;
+            border: 1px solid #ff2d75;
+            z-index: 70;
+            letter-spacing: 1px;
+            white-space: nowrap;
+            box-shadow: 0 0 20px rgba(0,255,255,0.2);
+            pointer-events: none;
+        }
+        .back-button-fly {
+            position: fixed;
+            bottom: 28px;
+            left: 28px;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(16px);
+            border-radius: 60px;
+            padding: 10px 28px;
+            font-weight: 600;
+            cursor: pointer;
+            z-index: 70;
+            border: 1px solid #0ff;
+            color: #0ff;
+            transition: 0.2s;
+        }
+        .back-button-fly:hover {
+            background: #ff2d75;
+            border-color: white;
+            color: white;
+            box-shadow: 0 0 18px #ff2d75;
+        }
+        .loader-cosmic {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.95);
+            backdrop-filter: blur(20px);
+            z-index: 200;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            gap: 24px;
+        }
+        .cosmic-spinner {
+            width: 60px;
+            height: 60px;
+            border: 3px solid rgba(0,242,255,0.2);
+            border-top: 3px solid #0ff;
+            border-radius: 50%;
+            animation: spin 0.9s infinite linear;
+            box-shadow: 0 0 20px cyan;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        /* Modal para agregar URL de PDF */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(12px);
+            z-index: 300;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            visibility: hidden;
+            opacity: 0;
+            transition: 0.2s;
+        }
+        .modal-overlay.active {
+            visibility: visible;
+            opacity: 1;
+        }
+        .modal-content {
+            background: rgba(10, 15, 30, 0.95);
+            border-radius: 32px;
+            padding: 32px;
+            max-width: 500px;
+            width: 85%;
+            border: 1px solid #0ff;
+            box-shadow: 0 0 40px rgba(0,255,255,0.3);
+            backdrop-filter: blur(16px);
+        }
+        .modal-content h3 {
+            color: #0ff;
+            margin-bottom: 20px;
+            font-size: 1.6rem;
+        }
+        .modal-content input {
+            width: 100%;
+            padding: 14px;
+            border-radius: 60px;
+            border: 1px solid #0ff;
+            background: rgba(0,0,0,0.6);
+            color: white;
+            font-size: 0.9rem;
+            margin-bottom: 24px;
+            outline: none;
+        }
+        .modal-buttons {
+            display: flex;
+            gap: 16px;
+            justify-content: flex-end;
+        }
+        .modal-buttons button {
+            padding: 10px 24px;
+            border-radius: 60px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .btn-confirm {
+            background: #0ff;
+            color: black;
+            border: none;
+        }
+        .btn-cancel {
+            background: transparent;
+            border: 1px solid #ff2d75;
+            color: #ff2d75;
+        }
+        
+        @media (max-width: 750px) {
+            .hero-netflix { padding: 50px 20px 70px 20px; }
+            .hero-content h1 { font-size: 2.6rem; }
+            .row { padding: 20px 20px; margin: 15px; }
+            .pdf-card { min-width: 190px; width: 190px; }
+            .book-double { gap: 8px; }
+            .page-single canvas { max-height: 65vh; }
+            .page-counter-only { font-size: 0.75rem; padding: 4px 16px; top: 16px;}
+            .back-button-fly { bottom: 20px; left: 20px; padding: 6px 20px; font-size: 0.8rem; }
+            .nav-arrow-icon { font-size: 2rem; padding: 8px 14px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- VIDEO DE FONDO -->
+    <video autoplay muted loop playsinline id="background-video">
+        <source src="https://cdn.pixabay.com/video/2019/09/02/26475-360248610_large.mp4" type="video/mp4">
+        Tu navegador no soporta video HTML5.
+    </video>
+    <div class="overlay-dark"></div>
+
+    <!-- PANTALLA MENÚ PRINCIPAL (Kiosko del Recuerdo futurista) -->
+    <div class="screen menu-screen" id="menuScreen">
+        <div class="hero-netflix">
+            <div class="hero-content">
+                <h1>Kiosko del<br>Recuerdo</h1>
+                <p>Inmersión cuántica en revistas clásicas · Visor de doble página con efecto libro real. Tecnología neocortex para una experiencia multidimensional.</p>
+                <div>
+                    <button class="btn-play" id="exploreBtn"><i class="fas fa-rocket"></i> Explorar catálogo</button>
+                    <button class="btn-add-url" id="addUrlBtn"><i class="fas fa-link"></i> Agregar PDF por URL</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- FILA PRINCIPAL: ÁLBUMES DESTACADOS -->
+        <div class="row">
+            <h2><i class="fas fa-crown"></i> ÁLBUMES DESTACADOS</h2>
+            <div class="posters-container" id="pdfGrid"></div>
+        </div>
+
+        <!-- SEGUNDA FILA: TENDENCIAS CIBERNÉTICAS -->
+        <div class="row">
+            <h2><i class="fas fa-charging-station"></i> TENDENCIAS DEL KIOSKO</h2>
+            <div class="posters-container" id="pdfGridSecundario"></div>
+        </div>
+
+        <footer>
+            <i class="fas fa-globe"></i> KIOSKO DEL RECUERDO · VISOR HOLOGRÁFICO · SUBE TUS PDF O INGRESA URL
+        </footer>
+    </div>
+
+    <!-- MODAL PARA AGREGAR PDF POR URL -->
+    <div id="urlModal" class="modal-overlay">
+        <div class="modal-content">
+            <h3><i class="fas fa-globe"></i> Enlace del PDF</h3>
+            <input type="text" id="pdfUrlInput" placeholder="https://ejemplo.com/documento.pdf" autocomplete="off">
+            <div class="modal-buttons">
+                <button class="btn-cancel" id="cancelModalBtn">Cancelar</button>
+                <button class="btn-confirm" id="confirmUrlBtn">Cargar y agregar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA VISOR CON DOBLE PÁGINA Y CONTADOR FUTURISTA -->
+    <div class="screen viewer-screen" id="viewerScreen">
+        <div class="page-counter-only" id="simplePageCounter">0 / 0</div>
+        <div class="viewer-main-area" id="viewerMain">
+            <div class="nav-overlay-min left" id="prevZoneNeo"><div class="nav-arrow-icon"><i class="fas fa-chevron-left"></i></div></div>
+            <div class="book-double" id="doublePageContainer">
+                <div class="page-single" id="leftPageWrap"><canvas id="leftCanvas"></canvas></div>
+                <div class="page-single" id="rightPageWrap"><canvas id="rightCanvas"></canvas></div>
+            </div>
+            <div class="nav-overlay-min right" id="nextZoneNeo"><div class="nav-arrow-icon"><i class="fas fa-chevron-right"></i></div></div>
+        </div>
+        <button id="backToMenuNeo" class="back-button-fly"><i class="fas fa-arrow-left"></i> Regresar al Kiosko</button>
+    </div>
+
+    <div id="globalLoaderNeo" class="loader-cosmic" style="display: none;">
+        <div class="cosmic-spinner"></div>
+        <div style="color:#0ff;">CARGANDO REVISTA <i class="fas fa-sync-alt"></i> REALIDAD PARALELA</div>
+    </div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+        // ========== CATÁLOGO DE PDF (revistas futuristas) ==========
+        let pdfLibrary = [
+            { id: "saint_neon", name: "⚡ Los Caballeros del Zodíaco · Álbum 2", description: "Batalla de las 12 casas, Ikki vs Shaka, séptimo sentido cibernético", pdfUrl: "https://raw.githubusercontent.com/mozilla/pdf.js/ba8f3d2/web/compressed.tracemonkey-pldi-09.pdf", destacado: true },
+            { id: "asgard_neo", name: "🌀 Asgard: El Anillo Nibelungo", description: "Hilda, guerreros divinos y la espada de Odín", pdfUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", destacado: true },
+            { id: "poseidon_deep", name: "🌊 Poseidón: Templo Submarino", description: "Siete generales marinos · El rescate de Athena", pdfUrl: "https://www.africau.edu/images/default/sample.pdf", destacado: false },
+            { id: "hades_quantum", name: "El Santuario: Hades Saga", description: "La armadura de Athena y los Espectros", pdfUrl: "https://www.africau.edu/images/default/sample.pdf", destacado: true }
+        ];
+
+        async function generateThumb(pdfUrl, canvasElem) {
+            try {
+                const doc = await pdfjsLib.getDocument(pdfUrl).promise;
+                const page = await doc.getPage(1);
+                const scale = 0.45;
+                const viewport = page.getViewport({ scale });
+                canvasElem.width = viewport.width;
+                canvasElem.height = viewport.height;
+                await page.render({ canvasContext: canvasElem.getContext('2d'), viewport }).promise;
+                return true;
+            } catch(e) { console.warn(e); return false; }
+        }
+
+        // Función para agregar nueva tarjeta desde URL
+        function addPdfFromUrl(url, customName = "") {
+            if (!url || !url.trim()) return;
+            // Validar que sea una URL (simple)
+            let finalName = customName.trim() || "PDF desde enlace";
+            if (finalName.length > 35) finalName = finalName.substring(0,32)+"...";
+            const newId = "url_" + Date.now();
+            const newItem = {
+                id: newId,
+                name: finalName,
+                description: "Revista agregada por URL externa",
+                pdfUrl: url,
+                destacado: false
+            };
+            pdfLibrary.push(newItem);
+            buildMenuGrids();
+            // Opcional: abrir automáticamente
+            openPdfInViewer(url, finalName);
+        }
+
+        function buildMenuGrids() {
+            const containerPrimario = document.getElementById('pdfGrid');
+            const containerSecundario = document.getElementById('pdfGridSecundario');
+            containerPrimario.innerHTML = '';
+            containerSecundario.innerHTML = '';
+
+            const destacados = pdfLibrary.filter(p => p.destacado === true);
+            const secundarios = pdfLibrary.filter(p => p.destacado !== true);
+
+            const crearCard = (item) => {
+                const card = document.createElement('div');
+                card.className = 'pdf-card';
+                const coverDiv = document.createElement('div');
+                coverDiv.className = 'card-cover';
+                const canvasThumb = document.createElement('canvas');
+                canvasThumb.style.width = '100%';
+                canvasThumb.style.height = '100%';
+                coverDiv.appendChild(canvasThumb);
+                const iconOverlay = document.createElement('div');
+                iconOverlay.style.position = 'absolute';
+                iconOverlay.style.background = 'rgba(0,0,0,0.5)';
+                iconOverlay.style.borderRadius = '40px';
+                iconOverlay.style.padding = '4px 12px';
+                iconOverlay.innerHTML = '<i class="fas fa-eye"></i>';
+                iconOverlay.style.color = '#0ff';
+                coverDiv.appendChild(iconOverlay);
+                const infoDiv = document.createElement('div');
+                infoDiv.className = 'card-info';
+                infoDiv.innerHTML = `<div class="card-title"><i class="fas fa-book-sparkles"></i> ${item.name}</div><div class="card-desc">${item.description}</div>`;
+                card.appendChild(coverDiv);
+                card.appendChild(infoDiv);
+                generateThumb(item.pdfUrl, canvasThumb).then(() => { iconOverlay.style.display = 'none'; });
+                card.addEventListener('click', () => openPdfInViewer(item.pdfUrl, item.name));
+                return card;
+            };
+
+            destacados.forEach(p => containerPrimario.appendChild(crearCard(p)));
+            secundarios.forEach(p => containerSecundario.appendChild(crearCard(p)));
+
+            // Tarjeta para subir PDF local (sigue igual)
+            const addCard = document.createElement('div');
+            addCard.className = 'pdf-card';
+            addCard.style.background = "linear-gradient(145deg, #12182c, #030617)";
+            addCard.innerHTML = `
+                <div class="card-cover" style="justify-content:center; background:#0a0f1e;"><i class="fas fa-cloud-upload-alt" style="font-size: 3rem; color:#0ff; filter:drop-shadow(0 0 8px cyan);"></i></div>
+                <div class="card-info"><div class="card-title"><i class="fas fa-microchip"></i> Subir revista local</div><div class="card-desc">Carga tu PDF desde el dispositivo</div></div>
+            `;
+            addCard.addEventListener('click', () => {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = 'application/pdf';
+                input.onchange = (e) => {
+                    const file = e.target.files[0];
+                    if (file && file.type === 'application/pdf') {
+                        const localUrl = URL.createObjectURL(file);
+                        const newItem = { id: "local_"+Date.now(), name: file.name.replace('.pdf',''), description: "PDF subido al Kiosko", pdfUrl: localUrl, destacado: false };
+                        pdfLibrary.push(newItem);
+                        buildMenuGrids();
+                        openPdfInViewer(localUrl, newItem.name);
+                    } else alert("Selecciona un archivo PDF válido");
+                };
+                input.click();
+            });
+            containerPrimario.appendChild(addCard);
+        }
+
+        // ---------- VISOR DE DOBLE PÁGINA (libro futurista, escala fija) ----------
+        let currentPdfDoc = null;
+        let currentSpread = 1;
+        let totalPages = 0;
+        const FIXED_SCALE = 1.35;
+        const leftCanvas = document.getElementById('leftCanvas');
+        const rightCanvas = document.getElementById('rightCanvas');
+        const ctxLeft = leftCanvas.getContext('2d');
+        const ctxRight = rightCanvas.getContext('2d');
+        const simpleCounter = document.getElementById('simplePageCounter');
+        const loader = document.getElementById('globalLoaderNeo');
+
+        async function renderDoublePage() {
+            if (!currentPdfDoc) return;
+            let leftPageNum = currentSpread;
+            let rightPageNum = currentSpread + 1;
+            if (leftPageNum > totalPages) leftPageNum = totalPages;
+            if (rightPageNum > totalPages) rightPageNum = null;
+            
+            if (leftPageNum <= totalPages) {
+                const pageLeft = await currentPdfDoc.getPage(leftPageNum);
+                const viewport = pageLeft.getViewport({ scale: FIXED_SCALE });
+                leftCanvas.width = viewport.width;
+                leftCanvas.height = viewport.height;
+                await pageLeft.render({ canvasContext: ctxLeft, viewport }).promise;
+            } else { ctxLeft.clearRect(0,0,leftCanvas.width,leftCanvas.height); }
+            
+            if (rightPageNum && rightPageNum <= totalPages) {
+                const pageRight = await currentPdfDoc.getPage(rightPageNum);
+                const viewport = pageRight.getViewport({ scale: FIXED_SCALE });
+                rightCanvas.width = viewport.width;
+                rightCanvas.height = viewport.height;
+                await pageRight.render({ canvasContext: ctxRight, viewport }).promise;
+            } else {
+                ctxRight.clearRect(0,0,rightCanvas.width,rightCanvas.height);
+            }
+            let start = leftPageNum;
+            let end = rightPageNum ? rightPageNum : leftPageNum;
+            simpleCounter.innerText = `${start} - ${end} / ${totalPages}`;
+        }
+
+        function goToSpread(spreadIndex) {
+            if (!currentPdfDoc) return;
+            let newSpread = spreadIndex;
+            if (newSpread < 1) newSpread = 1;
+            if (newSpread > totalPages) newSpread = totalPages - (totalPages % 2 === 0 ? 1 : 0);
+            if (newSpread % 2 === 0) newSpread = newSpread - 1;
+            if (newSpread < 1) newSpread = 1;
+            currentSpread = newSpread;
+            renderDoublePage();
+        }
+
+        function nextDouble() {
+            let nextLeft = currentSpread + 2;
+            if (nextLeft <= totalPages) goToSpread(nextLeft);
+            else if (currentSpread + 1 <= totalPages && totalPages % 2 === 1 && currentSpread + 1 === totalPages) {
+                currentSpread = currentSpread + 1;
+                renderDoublePage();
+            }
+        }
+        function prevDouble() {
+            let prevLeft = currentSpread - 2;
+            if (prevLeft >= 1) goToSpread(prevLeft);
+            else if (currentSpread > 1) goToSpread(1);
+        }
+
+        async function openPdfInViewer(pdfUrl, title) {
+            loader.style.display = 'flex';
+            try {
+                const doc = await pdfjsLib.getDocument(pdfUrl).promise;
+                currentPdfDoc = doc;
+                totalPages = doc.numPages;
+                currentSpread = 1;
+                await renderDoublePage();
+                document.body.classList.add('show-viewer');
+                loader.style.display = 'none';
+            } catch(err) { loader.style.display = 'none'; alert("Error al cargar el PDF. Verifica la URL o el archivo."); console.error(err); }
+        }
+
+        // Modal logic
+        const modal = document.getElementById('urlModal');
+        const addUrlBtn = document.getElementById('addUrlBtn');
+        const cancelModal = document.getElementById('cancelModalBtn');
+        const confirmUrl = document.getElementById('confirmUrlBtn');
+        const urlInput = document.getElementById('pdfUrlInput');
+
+        addUrlBtn.addEventListener('click', () => {
+            modal.classList.add('active');
+            urlInput.value = '';
+        });
+        cancelModal.addEventListener('click', () => {
+            modal.classList.remove('active');
+        });
+        confirmUrl.addEventListener('click', () => {
+            let rawUrl = urlInput.value.trim();
+            if (rawUrl) {
+                // Validación simple
+                if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
+                    let nombre = rawUrl.split('/').pop() || "PDF externo";
+                    if (nombre.length > 30) nombre = nombre.substring(0,27)+"...";
+                    addPdfFromUrl(rawUrl, nombre);
+                    modal.classList.remove('active');
+                } else {
+                    alert("Ingresa una URL válida que comience con http:// o https://");
+                }
+            } else {
+                alert("Escribe un enlace válido");
+            }
+        });
+        // Cerrar modal al hacer click fuera
+        modal.addEventListener('click', (e) => {
+            if(e.target === modal) modal.classList.remove('active');
+        });
+
+        // Eventos del visor
+        document.getElementById('prevZoneNeo').addEventListener('click', prevDouble);
+        document.getElementById('nextZoneNeo').addEventListener('click', nextDouble);
+        document.getElementById('backToMenuNeo').addEventListener('click', () => {
+            document.body.classList.remove('show-viewer');
+            if (currentPdfDoc) { 
+                ctxLeft.clearRect(0,0,leftCanvas.width,leftCanvas.height); 
+                ctxRight.clearRect(0,0,rightCanvas.width,rightCanvas.height); 
+                currentPdfDoc = null; 
+            }
+            simpleCounter.innerText = "0 / 0";
+        });
+        
+        window.addEventListener('keydown', (e) => {
+            if (document.body.classList.contains('show-viewer')) {
+                if (e.key === 'ArrowLeft') { prevDouble(); e.preventDefault(); }
+                else if (e.key === 'ArrowRight') { nextDouble(); e.preventDefault(); }
+            }
+            if (e.key === 'Escape' && modal.classList.contains('active')) {
+                modal.classList.remove('active');
+            }
+        });
+        
+        let touchStart = 0;
+        const viewerArea = document.getElementById('viewerMain');
+        viewerArea.addEventListener('touchstart', (e) => { touchStart = e.changedTouches[0].screenX; });
+        viewerArea.addEventListener('touchend', (e) => {
+            if (!document.body.classList.contains('show-viewer')) return;
+            let diff = e.changedTouches[0].screenX - touchStart;
+            if (Math.abs(diff) > 55) { if (diff > 0) prevDouble(); else nextDouble(); }
+        });
+        
+        document.getElementById('exploreBtn').addEventListener('click', () => {
+            document.querySelector('.row').scrollIntoView({ behavior: 'smooth' });
+        });
+
+        buildMenuGrids();
+    </script>
+</body>
+</html>
